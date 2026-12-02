@@ -1,8 +1,10 @@
 //! Everything the workspace shows for one worktree, read in one background pass.
 
+use std::thread;
+
 use serde::Serialize;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::git::{
     validate, ChangedFile, Git, HistoryPage, OperationState, Reference, Scope, Tracking,
     HISTORY_PAGE_SIZE,
@@ -65,10 +67,27 @@ pub fn effective_filter(git: &Git, filter: Option<&[String]>) -> AppResult<Vec<S
 }
 
 /// Reads a worktree. `filter` is `None` for the default filter, `Some(&[])` for every branch.
+///
+/// Status, which walks the whole work tree, runs on its own thread while the other commands
+/// (refs, history, tracking) run one after another, so the snapshot takes about as long as
+/// status alone.
 pub fn load(git: &Git, filter: Option<&[String]>) -> AppResult<WorktreeSnapshot> {
     if let Some(refs) = filter {
         validate::filter_refs(refs)?;
     }
+    thread::scope(|scope| {
+        let status = scope.spawn(|| git.working_files());
+        let rest = read_refs_and_history(git, filter);
+        let files = status.join().map_err(|_| {
+            log::error!("reading the status of {} panicked", git.path().display());
+            AppError::io("Reading the worktree status stopped unexpectedly.")
+        })??;
+        Ok(WorktreeSnapshot { files, ..rest? })
+    })
+}
+
+/// Everything in the snapshot except the changed files, which [`load`] reads alongside.
+fn read_refs_and_history(git: &Git, filter: Option<&[String]>) -> AppResult<WorktreeSnapshot> {
     let references = git.references()?;
     let default_filter = default_from(&references);
     let requested = filter.map_or_else(|| default_filter.clone(), <[String]>::to_vec);
@@ -77,7 +96,7 @@ pub fn load(git: &Git, filter: Option<&[String]>) -> AppResult<WorktreeSnapshot>
     let history = git.history(&scope, 0, HISTORY_PAGE_SIZE)?;
     Ok(WorktreeSnapshot {
         head_hidden: git.head_hidden(&scope)?,
-        files: git.working_files()?,
+        files: Vec::new(),
         tracking: git.tracking()?,
         operation: git.operation_state()?,
         references,

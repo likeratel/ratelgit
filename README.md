@@ -99,11 +99,11 @@ On Windows every `⌘` shortcut uses `Ctrl` instead.
 - An **Uncommitted changes (n)** row sits on top when the worktree has changes; clicking it opens Changes.
 - History loads 500 commits at a time and fetches the next page as you scroll to the end. Lanes whose parents are on the next page keep running down. The list is virtualized, so long histories scroll smoothly.
 - Branch filters:
-  - The default filter is the current branch (it follows checkouts, a detached HEAD, and the worktree you pick) plus `origin/main` and `origin/master` when they exist. A project uses it until you change the filter.
+  - The default filter is the current branch (it follows checkouts, a detached HEAD, and the worktree you pick) plus `origin/main` and `origin/master` when they exist. A worktree uses it until you change its filter.
   - Hover a branch, tag, remote folder or branch folder in the sidebar and click its funnel to show only the commits reachable from it. Several filters combine as a union.
   - A bar above the list is always there. It names the active filters ("Current branch · main", `origin/main`, …), removes them one by one, and tells you when the worktree's HEAD is outside the filter. **Show All** clears every filter and **Default** goes back to the default filter. Changing the default filter turns it into your own, with the current branch still in it.
   - `⌘⇧A` toggles "current branch only".
-  - Filters are kept per project across relaunches.
+  - Each worktree keeps its own filter across relaunches; a worktree you have not filtered uses the default filter.
 - Search by message, author, date, hash or ref name within the loaded commits. `↑` `↓` move between commits when the list has focus.
 - Clicking a branch, tag or stash in the sidebar selects the commit it points at.
 

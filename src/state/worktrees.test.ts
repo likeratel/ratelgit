@@ -117,9 +117,7 @@ describe("worktrees", () => {
     expect(trees(store)).not.toContain(WEB_DARK);
     expect(store.getState().activePath).toBe(WEB);
     expect(store.getState().drafts[WEB_DARK]).toBeUndefined();
-    expect(store.getState().filters[WEB]).not.toContain(
-      "refs/heads/feature/ui/dark-mode",
-    );
+    expect(WEB_DARK in store.getState().filters).toBe(false);
     expect(
       store
         .getState()

@@ -2,12 +2,14 @@ import { useEffect } from "react";
 import { useAppStore } from "../state/context";
 import type { AppState } from "../state/types";
 
-/** Wait after focus returns, so quickly switching apps does not refresh each time. */
-const DELAY_MS = 600;
+/** Wait after focus returns, so the focus events of one switch refresh once. Short, because
+ * the refresh itself is what the user waits for; MIN_INTERVAL_MS keeps quick back-and-forth
+ * switching from refreshing each time. */
+const FOCUS_DELAY_MS = 100;
 /** At most one refresh in this period. */
 const MIN_INTERVAL_MS = 3000;
 
-/** Only the selected worktree and its project's worktrees: cheap enough for every focus.
+/** Only the selected worktree, then its project's worktrees: cheap enough for every focus.
  * Re-reading every project is left to Refresh. */
 export function refreshOnFocus(state: AppState): Promise<void> {
   return state.refreshQuietly();
@@ -35,7 +37,7 @@ export function useFocusRefresh() {
         if (busy || Date.now() - last < MIN_INTERVAL_MS) return;
         last = Date.now();
         void refreshOnFocus(state);
-      }, DELAY_MS);
+      }, FOCUS_DELAY_MS);
     };
     window.addEventListener("focus", onFocus);
     return () => {

@@ -28,7 +28,8 @@ interface Worktree {
   branch: string | null;     // null: detached HEAD
   isMain: boolean;           // first worktree Git lists
   unavailable: boolean;      // folder missing, prunable or bare
-  changes: number | null;    // changed paths, each counted once
+  changes: number | null;    // changed paths, each counted once; null when not counted
+                             // (list_projects and add_project leave it out: see below)
   ahead: number | null;      // null: no usable upstream
   behind: number | null;
 }
@@ -162,7 +163,7 @@ interface UiPreferences {
 interface Preferences {
   version: 2;
   projects: string[];        // main worktree paths, display order
-  filters: Record<string, string[]>; // project path -> full ref names or "HEAD";
+  filters: Record<string, string[]>; // worktree path -> full ref names or "HEAD";
                              // no entry: default filter; []: every branch
   ui: UiPreferences;
 }
@@ -180,19 +181,26 @@ interface AppError {         // rejected value of every command
 Preferences are stored as `ratelgit.json` in the app config folder. In version 1 an empty
 filter list meant "nothing chosen"; it is read as the default filter. Each field is read on its
 own: unknown fields are ignored and a field with a wrong type falls back to its default, so the
-project list survives files from other versions. Out-of-range sizes are clamped, filters of
-unknown projects and invalid refs are dropped, and only a file that is not JSON at all is
+project list survives files from other versions. Out-of-range sizes are clamped, filters
+under unusable paths (empty, too long, NUL) or with invalid refs are dropped, and only a file that is not JSON at all is
 renamed to `ratelgit.json.corrupt` instead of being overwritten.
+
+Each worktree keeps its own History filter. Earlier versions kept one per project under the
+project path, which is the main worktree's path, so such a filter now belongs to the main
+worktree. The core cannot tell which worktrees exist when it reads the file, so the UI drops
+filters of worktrees it removes, of removed projects, and, after a project list in which every
+project could be read, of paths that are no worktree of any project. At most 5000 filters are kept, in
+path order; a file with more is cut there.
 
 ## Commands (UI → core)
 
 | Command | Arguments | Returns | Notes |
 | --- | --- | --- | --- |
 | `get_bootstrap` | – | `Bootstrap` | Stored preferences, without running Git. |
-| `list_projects` | – | `Project[]` | Resolves every stored project in parallel. Linked worktree paths collapse into their repository; the list is saved back. Missing folders come back `unavailable`. |
-| `add_project` | – | `{ projects: Project[]; worktree: string \| null } \| null` | Shows the native folder picker in the core. `null` when cancelled. `worktree` is the worktree containing the chosen folder. |
+| `list_projects` | – | `Project[]` | Resolves every stored project in parallel. Linked worktree paths collapse into their repository; the list is saved back. Missing folders come back `unavailable`. Worktree `changes` are `null`: reading every worktree's status is slow, so the UI counts them per project with `list_worktrees` after the selected worktree is shown. |
+| `add_project` | – | `{ projects: Project[]; worktree: string \| null } \| null` | Shows the native folder picker in the core. `null` when cancelled. `worktree` is the worktree containing the chosen folder. Worktree `changes` are `null`, as in `list_projects`. |
 | `remove_project` | `{ path }` | `string[]` | Stored project paths after removal. |
-| `list_worktrees` | `{ worktree }` | `Worktree[]` | All worktrees of the project that owns `worktree`. |
+| `list_worktrees` | `{ worktree }` | `Worktree[]` | All worktrees of the project that owns `worktree`, with change counts. |
 | `load_worktree` | `{ worktree, filter: string[] \| null }` | `WorktreeSnapshot` | `filter`: `null` for the default filter (`HEAD` plus `origin/main`/`origin/master` that exist, worked out now), `[]` for every branch, remote and tag, or full ref names / `"HEAD"` (≤ 200). `"HEAD"` follows the worktree's checked-out commit. |
 | `load_history` | `{ worktree, filter: string[] \| null, skip }` | `HistoryPage` | Next page of the same ordering. |
 | `load_commit` | `{ worktree, hash }` | `CommitInfo` | `hash`: 40 or 64 lowercase hex. |

@@ -12,6 +12,7 @@ import { forceDeleteConfirmation, forceResolveConfirmation } from "./dialogs";
 import {
   filterSetting,
   describe,
+  mapFilters,
   projectOf,
   sameFile,
   samePath,
@@ -99,18 +100,19 @@ export function mutationOperations(
     // Only a commit made from the message box uses the draft; a merge commit has its own.
     if (action.type === "commit")
       set({ drafts: { ...state.drafts, [worktree]: "" } });
-    // The default filter holds no branch names, so only a chosen filter needs renaming.
-    const current = state.projectPath
-      ? state.filters[state.projectPath]
-      : undefined;
-    if (action.type === "renameBranch" && state.projectPath && current) {
-      const renamed = renameRef(
-        current,
-        action.reference,
-        `refs/heads/${action.name}`,
+    // A branch belongs to the repository, so every worktree's filter follows the rename. The
+    // default filter holds no branch names, so only chosen filters need renaming.
+    if (action.type === "renameBranch") {
+      const trees = projectOf(state.projects, worktree)?.worktrees.map(
+        (t) => t.path,
+      ) ?? [worktree];
+      const filters = mapFilters(state.filters, trees, (filter) =>
+        renameRef(filter, action.reference, `refs/heads/${action.name}`),
       );
-      set({ filters: { ...state.filters, [state.projectPath]: renamed } });
-      persist();
+      if (filters !== state.filters) {
+        set({ filters });
+        persist();
+      }
     }
   };
 

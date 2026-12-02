@@ -32,23 +32,25 @@ export function clearedWorkspace(): Partial<Data> {
 /** Before the first snapshot arrives the default filter is at least the current branch. */
 export const INITIAL_DEFAULT_FILTER: string[] = ["HEAD"];
 
-/** The project's chosen filter: refs, `[]` for every branch, or `null` for the default. */
+/** The selected worktree's chosen filter: refs, `[]` for every branch, or `null` for the
+ * default. Each worktree keeps its own; filters saved before were keyed by the project path,
+ * which is the main worktree's path, so they now belong to the main worktree. */
 export function filterSetting(
-  state: Pick<Data, "filters" | "projectPath">,
+  state: Pick<Data, "filters" | "activePath">,
 ): string[] | null {
-  if (!state.projectPath) return null;
-  return state.filters[state.projectPath] ?? null;
+  if (!state.activePath) return null;
+  return state.filters[state.activePath] ?? null;
 }
 
 export function isDefaultFilter(
-  state: Pick<Data, "filters" | "projectPath">,
+  state: Pick<Data, "filters" | "activePath">,
 ): boolean {
   return filterSetting(state) === null;
 }
 
 /** The refs History is limited to now; the default filter when none was chosen. */
 export function activeFilter(
-  state: Pick<Data, "filters" | "projectPath" | "defaultFilter">,
+  state: Pick<Data, "filters" | "activePath" | "defaultFilter">,
 ): string[] {
   return filterSetting(state) ?? state.defaultFilter;
 }
@@ -70,6 +72,41 @@ export function projectOf(
   return (
     projects.find((p) => p.worktrees.some((t) => t.path === worktree)) ?? null
   );
+}
+
+/** `filters` without the entries keyed by `paths`, or `filters` itself when none is. */
+export function withoutFilters(
+  filters: Record<string, string[]>,
+  paths: readonly string[],
+): Record<string, string[]> {
+  if (!paths.some((path) => path in filters)) return filters;
+  return Object.fromEntries(
+    Object.entries(filters).filter(([key]) => !paths.includes(key)),
+  );
+}
+
+/** Applies `change` to the filters of `paths` that have one; `filters` itself when none
+ * changes. */
+export function mapFilters(
+  filters: Record<string, string[]>,
+  paths: readonly string[],
+  change: (filter: string[]) => string[],
+): Record<string, string[]> {
+  let changed = false;
+  const next = { ...filters };
+  for (const path of paths) {
+    const current = filters[path];
+    if (!current) continue;
+    const updated = change(current);
+    if (
+      updated.length === current.length &&
+      updated.every((r, i) => r === current[i])
+    )
+      continue;
+    next[path] = updated;
+    changed = true;
+  }
+  return changed ? next : filters;
 }
 
 export function readyProject(project: Project): ProjectView {

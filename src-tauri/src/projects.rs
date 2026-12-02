@@ -90,6 +90,8 @@ fn validate_path(path: &str) -> AppResult<()> {
 }
 
 /// Reads one stored project. Missing folders and Git errors make it unavailable, not fail.
+/// Worktree change counts are left out (`None`): reading every worktree's status is slow, so
+/// the UI asks for them per project with `list_worktrees` once the selected one is shown.
 pub fn resolve_project(path: &str) -> Project {
     let unavailable = |reason: String| Project {
         path: path.to_string(),
@@ -101,7 +103,7 @@ pub fn resolve_project(path: &str) -> Project {
     if !Path::new(path).is_dir() {
         return unavailable("Folder not found".to_string());
     }
-    match Git::new(path).worktrees() {
+    match Git::new(path).worktrees_uncounted() {
         Ok(worktrees) if !worktrees.is_empty() => {
             let main = worktrees[0].path.clone();
             Project {
@@ -231,7 +233,7 @@ impl Registry {
     pub fn main_worktree(&self, worktree: &str) -> AppResult<PathBuf> {
         let folder = self.resolve_worktree(worktree)?;
         Git::new(&folder)
-            .worktrees()?
+            .worktrees_uncounted()?
             .first()
             .map(|t| PathBuf::from(&t.path))
             .ok_or_else(|| AppError::not_found("The project has no main worktree."))
@@ -269,8 +271,9 @@ impl Registry {
         }
     }
 
-    /// Resolves every stored project in parallel. Paths of one repository's worktrees saved
-    /// earlier collapse into one project, and the list is saved back.
+    /// Resolves every stored project in parallel, without change counts. Paths of one
+    /// repository's worktrees saved earlier collapse into one project, and the list is saved
+    /// back.
     pub fn list_projects(&self) -> AppResult<Vec<Project>> {
         let paths = self.preferences().projects;
         let resolved = resolve_all(&paths);
@@ -321,7 +324,7 @@ impl Registry {
     pub fn add_folder(&self, folder: &str) -> AppResult<AddedProject> {
         validate_path(folder)?;
         let git = Git::new(folder);
-        let worktrees = git.worktrees().map_err(|error| {
+        let worktrees = git.worktrees_uncounted().map_err(|error| {
             AppError::not_found(format!(
                 "This folder is not a Git repository. {}",
                 error.message

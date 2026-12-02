@@ -26,18 +26,18 @@ type WorkspaceOps = Pick<
   | "filterTo"
 >;
 
-/** Applies a snapshot to the store, recording a pruned filter for its project. */
+/** Applies a snapshot of the selected worktree, recording its pruned filter. */
 export function applySnapshot(
   set: SetState,
   get: GetState,
   snapshot: WorktreeSnapshot,
   token: number,
 ) {
-  const { projectPath, filters } = get();
+  const { activePath, filters } = get();
   // A chosen filter loses refs that no longer exist; the default filter is not stored.
-  const chosen = projectPath ? filters[projectPath] : undefined;
+  const chosen = activePath ? filters[activePath] : undefined;
   const filterChanged =
-    projectPath !== null &&
+    activePath !== null &&
     chosen !== undefined &&
     !sameFilter(chosen, snapshot.filter);
   set({
@@ -54,8 +54,8 @@ export function applySnapshot(
     operation: snapshot.operation,
     loading: false,
     loadingPage: false,
-    ...(filterChanged && projectPath
-      ? { filters: { ...filters, [projectPath]: snapshot.filter } }
+    ...(filterChanged && activePath
+      ? { filters: { ...filters, [activePath]: snapshot.filter } }
       : {}),
   });
 }
@@ -96,8 +96,8 @@ export function workspaceOperations(
   /** `null` returns to the default filter. */
   const setFilter = (next: string[] | null) => {
     const state = get();
-    const project = state.projectPath;
-    if (!project || !state.activePath || state.mutation) return;
+    const worktree = state.activePath;
+    if (!worktree || state.mutation) return;
     const current = filterSetting(state);
     const unchanged =
       next === null || current === null
@@ -114,9 +114,9 @@ export function workspaceOperations(
     const filters =
       next === null
         ? Object.fromEntries(
-            Object.entries(state.filters).filter(([key]) => key !== project),
+            Object.entries(state.filters).filter(([key]) => key !== worktree),
           )
-        : { ...state.filters, [project]: next };
+        : { ...state.filters, [worktree]: next };
     set({
       filters,
       history: EMPTY_HISTORY,

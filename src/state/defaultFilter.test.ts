@@ -77,18 +77,29 @@ describe("default history filter", () => {
     expect(store.getState().filters[WEB]).toEqual([]);
   });
 
-  it("keeps following HEAD when another worktree is selected", async () => {
-    const { store } = await started();
+  it("keeps a filter per worktree, each following its own HEAD", async () => {
+    const { fake, store } = await started();
     store.getState().selectWorktree(WEB_DARK);
     await idle(store);
     expect(isDefaultFilter(store.getState())).toBe(true);
     expect(subjects(store)).toContain("Add a dark colour scheme");
     store.getState().toggleFilter([MAIN]);
     await idle(store);
-    expect(store.getState().filters[WEB]).toEqual(["HEAD"]);
+    expect(store.getState().filters[WEB_DARK]).toEqual(["HEAD"]);
+    expect(WEB in store.getState().filters).toBe(false);
+
+    // The main worktree never had a filter chosen: it stays on the default.
     store.getState().selectWorktree(WEB);
     await idle(store);
+    expect(isDefaultFilter(store.getState())).toBe(true);
+    expect(lastFilterSent(fake)).toBeNull();
     expect(subjects(store)[0]).toBe("Document local setup");
     expect(subjects(store)).not.toContain("Add a dark colour scheme");
+
+    // Coming back finds the worktree's own filter again.
+    store.getState().selectWorktree(WEB_DARK);
+    await idle(store);
+    expect(lastFilterSent(fake)).toEqual(["HEAD"]);
+    expect(activeFilter(store.getState())).toEqual(["HEAD"]);
   });
 });

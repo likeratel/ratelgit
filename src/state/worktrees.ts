@@ -7,7 +7,7 @@ import {
   type Worktree,
   type WorktreeBranch,
 } from "../bridge";
-import { describe, projectOf } from "./helpers";
+import { describe, mapFilters, projectOf, withoutFilters } from "./helpers";
 import type { GetState, Operations, ProjectView, SetState } from "./types";
 
 type WorktreeOps = Pick<
@@ -56,10 +56,11 @@ export function worktreeOperations(
   bridge: Bridge,
   deps: Deps,
 ): WorktreeOps {
-  /** Forgets what belonged to a removed worktree: its draft, and a deleted branch in the
-   * filter of the project it belonged to (which need not be the selected one). */
+  /** Forgets what belonged to a removed worktree: its draft and its filter, and a deleted
+   * branch in the filters of the other worktrees of its project (which need not be the
+   * selected one). `siblings` are that project's worktree paths. */
   const forget = (
-    project: string | null,
+    siblings: readonly string[],
     target: string,
     deletedBranch: string | null,
   ) => {
@@ -67,20 +68,13 @@ export function worktreeOperations(
     const drafts = Object.fromEntries(
       Object.entries(state.drafts).filter(([path]) => path !== target),
     );
-    const filter = project ? state.filters[project] : undefined;
     const ref = deletedBranch ? `refs/heads/${deletedBranch}` : null;
-    if (project && filter && ref && filter.includes(ref)) {
-      set({
-        drafts,
-        filters: {
-          ...state.filters,
-          [project]: filter.filter((r) => r !== ref),
-        },
-      });
-      deps.persist();
-    } else {
-      set({ drafts });
-    }
+    const kept = withoutFilters(state.filters, [target]);
+    const filters = ref
+      ? mapFilters(kept, siblings, (filter) => filter.filter((r) => r !== ref))
+      : kept;
+    set({ drafts, filters });
+    if (filters !== state.filters) deps.persist();
   };
 
   /** Re-reads the project's worktrees and the selected worktree; failures are reported, not thrown. */
@@ -181,7 +175,8 @@ export function worktreeOperations(
       const removal = state.removal;
       if (!removal || state.mutation) return;
       const target = removal.tree.path;
-      const project = projectOf(state.projects, target)?.path ?? null;
+      const siblings =
+        projectOf(state.projects, target)?.worktrees.map((t) => t.path) ?? [];
       const anchor = anchorOf(state.projects, target, state.activePath, target);
       const via = anchor ?? anchorOf(state.projects, target, state.activePath);
       if (!via) return;
@@ -189,7 +184,7 @@ export function worktreeOperations(
       try {
         const result = await bridge.removeWorktree(via, target, options);
         forget(
-          project,
+          siblings,
           target,
           result.branchDeleted ? (removal.preview?.branch ?? null) : null,
         );

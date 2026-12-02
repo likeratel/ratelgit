@@ -70,13 +70,17 @@ function toWorktree(tree: FakeTree, index: number): Worktree {
   };
 }
 
+/** Like the core, the project list leaves change counts out; `listWorktrees` has them. */
 function toProject(project: FakeProject): Project {
   return {
     path: project.path,
     name: baseName(project.path),
     state: "ready",
     reason: null,
-    worktrees: project.trees.map(toWorktree),
+    worktrees: project.trees.map((tree, index) => ({
+      ...toWorktree(tree, index),
+      changes: null,
+    })),
   };
 }
 
@@ -194,13 +198,23 @@ function diffFor(
 export interface FakeOptions {
   /** Start with no projects, as on a first launch. */
   empty?: boolean;
+  /** History filters already saved, by worktree path. */
+  filters?: Record<string, string[]>;
 }
 
 export function createFakeBridge(
   platform: Platform = "macos",
   options: FakeOptions = {},
 ): Bridge & { controls: FakeControls } {
-  const fresh = () => (options.empty ? emptyWorld() : createWorld());
+  const fresh = () => {
+    const base = options.empty ? emptyWorld() : createWorld();
+    return options.filters
+      ? {
+          ...base,
+          preferences: { ...base.preferences, filters: options.filters },
+        }
+      : base;
+  };
   let world = fresh();
   let latency: number | ((call: FakeCall) => number) = 0;
   let calls: FakeCall[] = [];

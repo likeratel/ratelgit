@@ -34,6 +34,16 @@ impl Git {
     /// worktree whose folder belongs to another repository, or whose top level is somewhere
     /// else (`core.worktree`), is marked unavailable so it is never used.
     pub fn worktrees(&self) -> AppResult<Vec<Worktree>> {
+        self.list_worktrees(true)
+    }
+
+    /// Like [`Git::worktrees`] but without reading each worktree's status, so `changes` is
+    /// `None`. Status is the slow part of the listing in a large worktree.
+    pub fn worktrees_uncounted(&self) -> AppResult<Vec<Worktree>> {
+        self.list_worktrees(false)
+    }
+
+    fn list_worktrees(&self, count_changes: bool) -> AppResult<Vec<Worktree>> {
         let output = self.run(
             &["worktree", "list", "--porcelain", "-z"],
             RunOptions::default(),
@@ -47,7 +57,7 @@ impl Git {
                 thread::scope(|scope| {
                     let handles: Vec<_> = batch
                         .iter()
-                        .map(|entry| scope.spawn(|| inspect(entry, &common)))
+                        .map(|entry| scope.spawn(|| inspect(entry, &common, count_changes)))
                         .collect();
                     handles
                         .into_iter()
@@ -199,8 +209,9 @@ impl Git {
 /// Worktrees whose status is read at the same time.
 const PARALLEL_STATUS: usize = 4;
 
-/// Whether the entry is a usable worktree of this repository, and its change count.
-fn inspect(entry: &Entry, common: &Path) -> (bool, Option<u32>) {
+/// Whether the entry is a usable worktree of this repository, and its change count when
+/// `count_changes` asks for it.
+fn inspect(entry: &Entry, common: &Path, count_changes: bool) -> (bool, Option<u32>) {
     if entry.unavailable {
         return (false, None);
     }
@@ -212,7 +223,10 @@ fn inspect(entry: &Entry, common: &Path) -> (bool, Option<u32>) {
         );
         return (false, None);
     }
-    (true, git.change_count().ok())
+    (
+        true,
+        count_changes.then(|| git.change_count().ok()).flatten(),
+    )
 }
 
 fn belongs(git: &Git, path: &str, common: &Path) -> bool {

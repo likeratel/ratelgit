@@ -1,5 +1,5 @@
 //! App preferences persisted as JSON in the app config folder: the project list, each
-//! project's history filter and a few layout choices.
+//! worktree's history filter and a few layout choices.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -15,6 +15,10 @@ pub const FILE_NAME: &str = "ratelgit.json";
 /// default filter. In version 1 an empty list meant "no filter chosen" and reads as default.
 const VERSION: u32 = 2;
 const MAX_PROJECTS: usize = 500;
+/// Worktrees whose chosen filter is kept. The UI drops filters of removed worktrees; this only
+/// bounds a file edited by hand.
+const MAX_FILTERS: usize = 5000;
+const MAX_PATH_LENGTH: usize = 4096;
 pub const SIDEBAR_WIDTH: (u32, u32, u32) = (220, 272, 420);
 pub const SPLIT_RANGE: (f64, f64) = (0.2, 0.8);
 const DEFAULT_HISTORY_SPLIT: f64 = 0.55;
@@ -66,9 +70,7 @@ impl UiPreferences {
             sidebar_width: self.sidebar_width.clamp(SIDEBAR_WIDTH.0, SIDEBAR_WIDTH.2),
             history_split: split(self.history_split, DEFAULT_HISTORY_SPLIT),
             changes_split: split(self.changes_split, DEFAULT_CHANGES_SPLIT),
-            last_worktree: self
-                .last_worktree
-                .filter(|path| !path.is_empty() && path.len() < 4096 && !path.contains('\0')),
+            last_worktree: self.last_worktree.filter(|path| usable_path(path)),
             ..self
         }
     }
@@ -80,8 +82,10 @@ pub struct Preferences {
     pub version: u32,
     /// Main worktree paths of the projects in the sidebar, in display order.
     pub projects: Vec<String>,
-    /// History filter per project path: full ref names or `HEAD`. A project without an entry
-    /// uses the default filter; an empty list shows every branch.
+    /// History filter per worktree path: full ref names or `HEAD`. A worktree without an entry
+    /// uses the default filter; an empty list shows every branch. Filters saved by earlier
+    /// versions are keyed by the project path, which is the main worktree's path, so they
+    /// carry over to the main worktree.
     pub filters: BTreeMap<String, Vec<String>>,
     pub ui: UiPreferences,
 }
@@ -98,14 +102,17 @@ impl Default for Preferences {
 }
 
 impl Preferences {
-    /// Removes duplicate or empty project paths, filters of unknown projects and invalid refs.
+    /// Removes duplicate or empty project paths, filters under unusable paths and invalid refs.
+    /// Which worktrees exist is not known here, so filters of removed worktrees are left for
+    /// the UI to drop.
     pub fn sanitized(self) -> Self {
         let projects = unique(self.projects);
         let filters = self
             .filters
             .into_iter()
-            .filter(|(project, _)| projects.contains(project))
+            .filter(|(worktree, _)| usable_path(worktree))
             .filter(|(_, refs)| validate::filter_refs(refs).is_ok())
+            .take(MAX_FILTERS)
             .collect();
         Self {
             version: VERSION,
@@ -114,6 +121,10 @@ impl Preferences {
             ui: self.ui.sanitized(),
         }
     }
+}
+
+fn usable_path(path: &str) -> bool {
+    !path.is_empty() && path.len() < MAX_PATH_LENGTH && !path.contains('\0')
 }
 
 pub fn unique(paths: Vec<String>) -> Vec<String> {
@@ -235,13 +246,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sanitizing_drops_duplicates_and_unknown_filters() {
+    fn sanitizing_drops_duplicates_and_unusable_filters() {
         let preferences = Preferences {
             projects: vec!["/b".into(), "/c".into(), "/b".into(), String::new()],
             filters: BTreeMap::from([
                 ("/b".to_string(), vec!["refs/heads/x".to_string()]),
-                ("/gone".to_string(), vec!["HEAD".to_string()]),
+                ("/b-feature".to_string(), vec!["HEAD".to_string()]),
                 ("/c".to_string(), vec!["--all".to_string()]),
+                (String::new(), vec!["HEAD".to_string()]),
+                ("/bad\0path".to_string(), vec!["HEAD".to_string()]),
             ]),
             ui: UiPreferences {
                 sidebar_width: 9999,
@@ -252,7 +265,11 @@ mod tests {
         }
         .sanitized();
         assert_eq!(preferences.projects, vec!["/b", "/c"]);
-        assert_eq!(preferences.filters.keys().collect::<Vec<_>>(), vec!["/b"]);
+        // Linked worktrees have filters of their own, keyed by their path.
+        assert_eq!(
+            preferences.filters.keys().collect::<Vec<_>>(),
+            vec!["/b", "/b-feature"]
+        );
         assert_eq!(preferences.ui.sidebar_width, SIDEBAR_WIDTH.2);
         assert_eq!(preferences.ui.history_split, DEFAULT_HISTORY_SPLIT);
     }

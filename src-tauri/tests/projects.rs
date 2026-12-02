@@ -37,6 +37,13 @@ fn project_list_survives_relaunch_and_missing_folders() {
         "a linked worktree resolves to its repository"
     );
     assert_eq!(projects[0].worktrees.len(), 2);
+    // The list leaves change counts out; list_worktrees has them.
+    assert!(projects[0].worktrees.iter().all(|t| t.changes.is_none()));
+    assert!(registry
+        .project_worktrees(&git_path(&linked))
+        .unwrap()
+        .iter()
+        .all(|t| t.changes.is_some()));
     assert_eq!(projects[0].state, ProjectState::Ready);
     assert_eq!(projects[1].state, ProjectState::Unavailable);
     assert_eq!(projects[1].reason.as_deref(), Some("Folder not found"));
@@ -115,15 +122,20 @@ fn only_registered_worktrees_are_accepted() {
 }
 
 #[test]
-fn preferences_keep_filters_of_known_projects_only() {
+fn preferences_keep_filters_per_worktree_path() {
     let sandbox = sandbox();
     let repo = sample_repository(&sandbox.root, "sample");
     let config = sandbox.root.join("config");
     let registry = Registry::new(Store::new(&config));
     registry.add_folder(&git_path(&repo)).unwrap();
+    // Which worktrees exist is not known when the file is read, so a filter under any usable
+    // path is kept; the UI drops those of worktrees that are gone.
     let filters = BTreeMap::from([
         (git_path(&repo), vec!["refs/heads/fix/login".to_string()]),
-        ("/unknown".to_string(), vec!["HEAD".to_string()]),
+        ("/linked/worktree".to_string(), vec!["HEAD".to_string()]),
+        (String::new(), vec!["HEAD".to_string()]),
+        ("/with\0nul".to_string(), vec!["HEAD".to_string()]),
+        ("x".repeat(5000), vec!["HEAD".to_string()]),
     ]);
     let saved = registry
         .save_preferences(
@@ -134,7 +146,9 @@ fn preferences_keep_filters_of_known_projects_only() {
             },
         )
         .unwrap();
-    assert_eq!(saved.filters.len(), 1);
+    let mut expected = vec![git_path(&repo), "/linked/worktree".to_string()];
+    expected.sort();
+    assert_eq!(saved.filters.keys().cloned().collect::<Vec<_>>(), expected);
     assert_eq!(Store::new(&config).load().filters, saved.filters);
     assert_eq!(Store::new(&config).load().ui.sidebar_width, 300);
 }
