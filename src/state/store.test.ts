@@ -160,6 +160,27 @@ describe("app store", () => {
     ).toBeGreaterThan(1);
   });
 
+  it("leaves no commit selected after a double-click checks one out", async () => {
+    // A double-click selects the commit first; however slow that read is, the checkout wins.
+    for (const slow of ["loadCommit", "runAction"]) {
+      const { fake, store } = await started();
+      const line = store
+        .getState()
+        .history.lines.find((l) => l.subject === "Rename the session cookie");
+      const hash = line?.hash ?? "";
+      fake.controls.setLatency((call) => (call.command === slow ? 60 : 5));
+      const selecting = store.getState().selectCommit(hash);
+      await store
+        .getState()
+        .execute({ type: "checkoutCommit", hash }, "Check Out");
+      await selecting;
+      await idle(store);
+      expect(store.getState().commit, slow).toBeNull();
+      expect(store.getState().historyFile, slow).toBeNull();
+      expect(store.getState().error, slow).toBeNull();
+    }
+  });
+
   it("drops a history page that belongs to an older listing", async () => {
     const { fake, store } = await started();
     store.setState({

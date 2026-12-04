@@ -92,18 +92,29 @@ function decorations(
   const at = project.refs.filter(
     (r) => r.kind !== "stash" && r.target === commit.hash,
   );
-  return at.map((r) => {
+  const names = at.map((r) => {
     if (r.kind === "tag") return `tag: ${r.name}`;
     if (r.kind === "local" && r.name === tree.branch)
       return `HEAD -> ${r.name}`;
     return r.name;
   });
+  // Like `%D`, a detached HEAD comes first on its commit.
+  const detached = tree.branch === null && commit.hash === tree.head;
+  return detached ? ["HEAD", ...names] : names;
+}
+
+/** As in the core: a local branch's remote counterpart, here only ever on origin. */
+function remoteBranchOf(project: FakeProject, reference: Reference) {
+  if (reference.kind !== "local") return null;
+  const id = `refs/remotes/origin/${reference.name}`;
+  return project.refs.some((r) => r.id === id) ? id : null;
 }
 
 function refsForTree(project: FakeProject, tree: FakeTree): Reference[] {
   return project.refs.map((r) => ({
     ...r,
     isHead: r.kind === "local" && r.name === tree.branch,
+    remoteBranch: remoteBranchOf(project, r),
   }));
 }
 

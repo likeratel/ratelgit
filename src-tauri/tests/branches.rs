@@ -445,3 +445,256 @@ fn a_merge_message_keeps_the_users_hash_lines_but_not_git_comments() {
     assert!(body.contains("#42 keeps the login fix"), "{body}");
     assert!(!body.contains("Conflicts"), "{body}");
 }
+
+#[test]
+fn checkout_commit_detaches_head_at_the_commit() {
+    let sandbox = sandbox();
+    let repo = sample_repository(&sandbox.root, "sample");
+    let client = Git::new(&repo);
+    let head = || git(&repo, &["rev-parse", "HEAD"]).trim().to_string();
+    let main = head();
+    let target = git(&repo, &["rev-parse", "refs/heads/fix/login"])
+        .trim()
+        .to_string();
+
+    let short = &target[..7];
+    let upper = target.to_uppercase();
+    for bad in ["main", "-x", "--orphan", short, upper.as_str(), ""] {
+        let result = act(&client, Action::CheckoutCommit { hash: bad.into() });
+        assert_eq!(result.unwrap_err().kind, ErrorKind::InvalidInput, "{bad}");
+        assert_eq!(head(), main, "{bad}");
+    }
+    let missing = act(
+        &client,
+        Action::CheckoutCommit {
+            hash: "0123456789abcdef0123456789abcdef01234567".into(),
+        },
+    );
+    assert!(missing.is_err(), "an unknown commit is refused");
+    assert_eq!(head(), main);
+
+    // fix/login adds login.txt, which an untracked file of the same name would lose.
+    put(&repo, "login.txt", "draft\n");
+    let refused = act(
+        &client,
+        Action::CheckoutCommit {
+            hash: target.clone(),
+        },
+    );
+    assert!(refused.is_err(), "Git refuses to overwrite local changes");
+    assert_eq!(head(), main);
+    assert_eq!(read(&repo, "login.txt"), "draft\n");
+    std::fs::remove_file(repo.join("login.txt")).unwrap();
+    // The first app commit has a different src/app.ts than the edited one.
+    let older = git(&repo, &["rev-parse", "main^1^"]).trim().to_string();
+    put(&repo, "src/app.ts", "let value = 3\n");
+    let refused = act(&client, Action::CheckoutCommit { hash: older });
+    assert!(refused.is_err(), "Git refuses to overwrite a modified file");
+    assert_eq!(head(), main);
+    assert_eq!(read(&repo, "src/app.ts"), "let value = 3\n");
+    git(&repo, &["checkout", "--", "src/app.ts"]);
+
+    act(
+        &client,
+        Action::CheckoutCommit {
+            hash: target.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(head(), target);
+    assert!(try_git(&repo, &["symbolic-ref", "--quiet", "HEAD"], None).is_err());
+    let worktrees = client.worktrees().unwrap();
+    assert_eq!(worktrees[0].branch, None);
+}
+
+#[test]
+fn local_branches_report_their_remote_branch() {
+    let sandbox = sandbox();
+    let repo = sample_repository(&sandbox.root, "sample");
+    let client = Git::new(&repo);
+    let remote_branch = |id: &str| reference(&client, id).remote_branch;
+
+    assert_eq!(
+        remote_branch("refs/heads/main").as_deref(),
+        Some("refs/remotes/origin/main"),
+        "upstream"
+    );
+    assert_eq!(
+        remote_branch("refs/heads/feature/x/y").as_deref(),
+        Some("refs/remotes/origin/feature/x/y"),
+        "pushed without an upstream"
+    );
+    assert_eq!(remote_branch("refs/heads/fix/login"), None, "local only");
+    assert_eq!(remote_branch("refs/remotes/origin/main"), None);
+    assert_eq!(remote_branch("refs/tags/v1.0"), None);
+
+    git(&repo, &["push", "-q", "-u", "origin", "side"]);
+    assert_eq!(
+        remote_branch("refs/heads/side").as_deref(),
+        Some("refs/remotes/origin/side")
+    );
+    git(&repo, &["branch", "-q", "-dr", "origin/side"]);
+    assert_eq!(remote_branch("refs/heads/side"), None, "gone upstream");
+
+    git(&repo, &["branch", "-q", "--track", "feat", "origin/main"]);
+    assert_eq!(
+        remote_branch("refs/heads/feat"),
+        None,
+        "an upstream with another name was never pushed as this branch"
+    );
+}
+
+#[test]
+fn leaving_a_detached_head_keeps_its_commits() {
+    let sandbox = sandbox();
+    let repo = sample_repository(&sandbox.root, "sample");
+    let client = Git::new(&repo);
+    let head = || git(&repo, &["rev-parse", "HEAD"]).trim().to_string();
+    let main = head();
+    let other = git(&repo, &["rev-parse", "refs/heads/fix/login"])
+        .trim()
+        .to_string();
+
+    // No new commit: leaving is allowed (also covered by the detach test above).
+    act(&client, Action::CheckoutCommit { hash: main.clone() }).unwrap();
+    act(
+        &client,
+        Action::SwitchBranch {
+            reference: "refs/heads/main".into(),
+        },
+    )
+    .unwrap();
+
+    act(&client, Action::CheckoutCommit { hash: main.clone() }).unwrap();
+    put(&repo, "detached.txt", "one\n");
+    commit_all(&repo, "Detached work");
+    let refused = act(
+        &client,
+        Action::SwitchBranch {
+            reference: "refs/heads/main".into(),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        refused.message,
+        "The detached HEAD has 1 commit that is on no branch or tag. Create a branch here to keep it before checking out something else."
+    );
+    put(&repo, "detached.txt", "two\n");
+    commit_all(&repo, "More detached work");
+    let tip = head();
+    let refused = act(
+        &client,
+        Action::CheckoutCommit {
+            hash: other.clone(),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        refused.message,
+        "The detached HEAD has 2 commits that are on no branch or tag. Create a branch here to keep them before checking out something else."
+    );
+    let refused = act(
+        &client,
+        Action::CheckoutRemote {
+            reference: "refs/remotes/origin/feature/x/y".into(),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::InvalidInput);
+    assert_eq!(head(), tip, "nothing was checked out");
+    assert!(try_git(&repo, &["symbolic-ref", "--quiet", "HEAD"], None).is_err());
+
+    act(
+        &client,
+        Action::CreateBranch {
+            name: "rescued".into(),
+        },
+    )
+    .unwrap();
+    act(
+        &client,
+        Action::SwitchBranch {
+            reference: "refs/heads/main".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(head(), main);
+    assert_eq!(git(&repo, &["rev-parse", "refs/heads/rescued"]).trim(), tip);
+
+    // A tag also keeps a detached commit reachable.
+    act(&client, Action::CheckoutCommit { hash: main.clone() }).unwrap();
+    put(&repo, "tagged.txt", "tagged\n");
+    commit_all(&repo, "Tagged detached work");
+    git(&repo, &["tag", "kept"]);
+    act(
+        &client,
+        Action::CheckoutCommit {
+            hash: other.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(head(), other);
+
+    // So does a remote branch: a commit that is only on a remote is not lost either.
+    put(&repo, "pushed.txt", "pushed\n");
+    commit_all(&repo, "Pushed detached work");
+    git(
+        &repo,
+        &["push", "-q", "origin", "HEAD:refs/heads/remote-only"],
+    );
+    git(&repo, &["fetch", "-q", "origin"]);
+    assert!(has_ref(&client, "refs/remotes/origin/remote-only"));
+    act(
+        &client,
+        Action::SwitchBranch {
+            reference: "refs/heads/main".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(head(), main);
+}
+
+#[test]
+fn a_stopped_operation_on_a_detached_head_is_left_to_git() {
+    let sandbox = sandbox();
+    let repo = sample_repository(&sandbox.root, "sample");
+    let client = Git::new(&repo);
+    let head = || git(&repo, &["rev-parse", "HEAD"]).trim().to_string();
+    let main = head();
+    git(&repo, &["switch", "-q", "-c", "clash"]);
+    put(&repo, "src/app.ts", "let value = 8\n");
+    commit_all(&repo, "Clash with the detached work");
+    git(&repo, &["switch", "-q", "main"]);
+
+    act(&client, Action::CheckoutCommit { hash: main.clone() }).unwrap();
+    put(&repo, "src/app.ts", "let value = 9\n");
+    commit_all(&repo, "Detached work");
+    let tip = head();
+    assert!(try_git(&repo, &["merge", "clash"], None).is_err());
+    assert_eq!(
+        client.operation_in_progress().unwrap(),
+        Some(Operation::Merge)
+    );
+
+    // Git refuses to switch while merging; the detached commit is not the reason to give.
+    for action in [
+        Action::SwitchBranch {
+            reference: "refs/heads/main".into(),
+        },
+        Action::CheckoutCommit { hash: main.clone() },
+        Action::CreateBranch {
+            name: "elsewhere".into(),
+        },
+    ] {
+        let refused = act(&client, action).unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::GitFailed, "{}", refused.message);
+        assert!(
+            !refused.message.contains("detached HEAD"),
+            "{}",
+            refused.message
+        );
+        assert_eq!(head(), tip);
+    }
+}

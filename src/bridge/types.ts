@@ -37,6 +37,7 @@ export const referenceSchema = z.strictObject({
   isHead: z.boolean(),
   worktreePath: nullable(z.string()),
   subject: nullable(z.string()),
+  remoteBranch: nullable(z.string()),
 });
 
 export const commitLineSchema = z.strictObject({
@@ -310,6 +311,7 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("createBranch"), name: z.string() }),
   z.strictObject({ type: z.literal("switchBranch"), reference: ref }),
   z.strictObject({ type: z.literal("checkoutRemote"), reference: ref }),
+  z.strictObject({ type: z.literal("checkoutCommit"), hash: z.string() }),
   z.strictObject({
     type: z.literal("renameBranch"),
     reference: ref,

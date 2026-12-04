@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   headerName,
   lastAction,
@@ -449,4 +449,133 @@ test("deleting the remote branch too asks again for what only it still had", asy
     deleteRemote: true,
     seen: { lostCommits: 1, changes: 1 },
   });
+});
+
+const CHECKOUTS = ["switchBranch", "checkoutRemote", "checkoutCommit"];
+
+async function checkoutsSent(page: Page) {
+  return (await sentActions(page)).filter((a) => CHECKOUTS.includes(a.type));
+}
+
+const commitRow = (page: Page, subject: string) =>
+  page.getByTestId("commit-row").filter({ hasText: subject });
+
+test("double-clicking a local branch checks it out", async ({ page }) => {
+  await page.locator('[data-ref="refs/heads/feature/auth/oauth"]').dblclick();
+  await expect(page.locator(".header-branch")).toContainText(
+    "feature/auth/oauth",
+  );
+  expect(await lastAction(page)).toEqual({
+    type: "switchBranch",
+    reference: "refs/heads/feature/auth/oauth",
+  });
+  await expect(
+    page.locator('[data-ref="refs/heads/feature/auth/oauth"]'),
+  ).toHaveClass(/\bhead\b/);
+});
+
+test("double-clicking the current branch or one used elsewhere does nothing", async ({
+  page,
+}) => {
+  await page.locator('[data-ref="refs/heads/main"]').dblclick();
+  await page.locator('[data-ref="refs/heads/feature/ui/dark-mode"]').dblclick();
+  expect(await checkoutsSent(page)).toEqual([]);
+  await expect(page.locator(".header-branch")).toContainText("main");
+});
+
+test("double-clicking a filter toggle does not check out", async ({ page }) => {
+  const row = page.locator('[data-ref="refs/heads/feature/auth/oauth"]');
+  await row.hover();
+  await row.locator(".filter-toggle").dblclick();
+  expect(await checkoutsSent(page)).toEqual([]);
+  await expect(page.locator(".header-branch")).toContainText("main");
+});
+
+test("double-clicking a remote branch checks it out as a local branch", async ({
+  page,
+}) => {
+  await page
+    .locator('[data-ref="refs/remotes/origin/release-notes"]')
+    .dblclick();
+  await expect(page.locator(".header-branch")).toContainText("release-notes");
+  expect(await lastAction(page)).toEqual({
+    type: "checkoutRemote",
+    reference: "refs/remotes/origin/release-notes",
+  });
+  await expect(
+    page.locator('[data-ref="refs/heads/release-notes"]'),
+  ).toHaveClass(/\bhead\b/);
+});
+
+test("double-clicking a remote branch switches to the local branch that follows it", async ({
+  page,
+}) => {
+  // Folders below a remote start collapsed; the local ones of the same name are open.
+  for (const name of ["feature", "auth", "ui"]) {
+    await page
+      .locator('.folder-row[aria-expanded="false"]', { hasText: name })
+      .click();
+  }
+  await page.locator('[data-ref="refs/remotes/origin/main"]').dblclick();
+  await page
+    .locator('[data-ref="refs/remotes/origin/feature/ui/dark-mode"]')
+    .dblclick();
+  expect(await checkoutsSent(page)).toEqual([]);
+
+  await page
+    .locator('[data-ref="refs/remotes/origin/feature/auth/oauth"]')
+    .dblclick();
+  await expect(page.locator(".header-branch")).toContainText(
+    "feature/auth/oauth",
+  );
+  expect(await lastAction(page)).toEqual({
+    type: "switchBranch",
+    reference: "refs/heads/feature/auth/oauth",
+  });
+});
+
+test("double-clicking a commit checks out its branch or the commit", async ({
+  page,
+}) => {
+  await commitRow(page, "Document local setup").dblclick();
+  expect(await checkoutsSent(page)).toEqual([]);
+
+  await commitRow(page, "Use the system font").dblclick();
+  await expect(page.locator(".header-branch")).toContainText(
+    "spike/offline-cache",
+  );
+  expect(await lastAction(page)).toEqual({
+    type: "switchBranch",
+    reference: "refs/heads/spike/offline-cache",
+  });
+
+  const cookie = commitRow(page, "Rename the session cookie");
+  const short = await cookie.locator(".col-hash").textContent();
+  await cookie.dblclick();
+  await expect(page.locator(".header-branch")).toContainText("Detached HEAD");
+  const action = await lastAction(page);
+  expect(action?.type).toBe("checkoutCommit");
+  expect(String(action?.hash)).toMatch(/^[0-9a-f]{40}$/);
+  expect(String(action?.hash).startsWith(short ?? "-")).toBe(true);
+  await expect(
+    commitRow(page, "Rename the session cookie").first(),
+  ).toHaveClass(/\bhead\b/);
+  await commitRow(page, "Rename the session cookie").dblclick();
+  expect(await checkoutsSent(page)).toHaveLength(2);
+});
+
+test("marks only branches with no remote counterpart as local", async ({
+  page,
+}) => {
+  const marks = page.getByTestId("local-only");
+  await expect(marks).toHaveCount(1);
+  await expect(
+    page
+      .locator('[data-ref="refs/heads/spike/offline-cache"]')
+      .getByTestId("local-only"),
+  ).toBeVisible();
+  await expect(marks).toHaveAttribute(
+    "title",
+    "Only local — no remote has a branch with this name",
+  );
 });

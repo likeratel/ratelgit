@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { CommitLine } from "../../bridge";
+import { commitCheckout, isHeadLine } from "../../lib/checkout";
 import { graphWidth, layoutGraph, type GraphLayout } from "../../lib/graph";
 import { isCurrentBranchOnly } from "../../lib/historyFilter";
 import { formatShortcut, isMac, SHORTCUTS } from "../../lib/shortcuts";
@@ -124,6 +125,8 @@ export function CommitList() {
   const filtered = useApp((s) => activeFilter(s).length > 0);
   const changed = useApp((s) => new Set(s.files.map((f) => f.path)).size);
   const references = useApp((s) => s.references);
+  const activePath = useApp((s) => s.activePath);
+  const execute = useApp((s) => s.execute);
   const remotes = useMemo(
     () =>
       new Set(references.filter((r) => r.kind === "remote").map((r) => r.name)),
@@ -245,9 +248,7 @@ export function CommitList() {
                 );
               }
               const { line } = row;
-              const head = line.refs.some(
-                (r) => r === "HEAD" || r.startsWith("HEAD -> "),
-              );
+              const head = isHeadLine(line);
               const isSelected = line.hash === selected;
               return (
                 <div
@@ -257,6 +258,14 @@ export function CommitList() {
                   className={`commit-row${isSelected ? " selected" : ""}${head ? " head" : ""}`}
                   style={style}
                   onClick={() => void selectCommit(line.hash)}
+                  onDoubleClick={() => {
+                    const checkout = commitCheckout(
+                      line,
+                      references,
+                      activePath,
+                    );
+                    if (checkout) void execute(checkout, "Check Out");
+                  }}
                   data-testid="commit-row"
                 >
                   {showGraph ? (

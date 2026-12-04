@@ -48,6 +48,10 @@ pub struct Reference {
     pub worktree_path: Option<String>,
     /// Stash message such as `On main: draft`; `None` for other refs.
     pub subject: Option<String>,
+    /// Remote branch with the local branch's own name: its upstream when that exists and
+    /// tracks a same-name branch, else a same-name remote branch (`origin` first); `None` for a
+    /// branch never pushed under its name and for other kinds.
+    pub remote_branch: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

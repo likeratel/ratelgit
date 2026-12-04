@@ -2,6 +2,7 @@ import {
   Archive,
   ChevronRight,
   CircleCheck,
+  CloudOff,
   Folder,
   GitBranch,
   Globe,
@@ -16,6 +17,7 @@ import {
   refsBelow,
   type BranchNode,
 } from "../../lib/branchTree";
+import { referenceCheckout } from "../../lib/checkout";
 import { baseName } from "../../lib/paths";
 import { useApp, useAppStore } from "../../state/context";
 import { activeFilter, isDefaultFilter } from "../../state/helpers";
@@ -52,6 +54,7 @@ function FilterToggle({
         event.stopPropagation();
         onToggle();
       }}
+      onDoubleClick={(event) => event.stopPropagation()}
     >
       <ListFilter size={13} />
     </button>
@@ -89,12 +92,17 @@ function RefRow({
   const activePath = useApp((s) => s.activePath);
   const reveal = useApp((s) => s.reveal);
   const toggleFilter = useApp((s) => s.toggleFilter);
+  const execute = useApp((s) => s.execute);
   const openMenu = useContextMenu();
+  const references = useApp((s) => s.references);
+  const checkout = referenceCheckout(reference, references, activePath);
   const elsewhere =
     reference.worktreePath && reference.worktreePath !== activePath
       ? reference.worktreePath
       : null;
   const on = filter.includes(reference.id);
+  const localOnly =
+    reference.kind === "local" && reference.remoteBranch === null;
   return (
     <div
       role="treeitem"
@@ -104,11 +112,16 @@ function RefRow({
       title={
         reference.isHead
           ? `${reference.name} — checked out in this worktree`
-          : (reference.subject ?? reference.name)
+          : checkout
+            ? `${reference.name} — double-click to check out`
+            : (reference.subject ?? reference.name)
       }
       data-testid="ref-row"
       data-ref={reference.id}
       onClick={() => reveal(reference)}
+      onDoubleClick={() => {
+        if (checkout) void execute(checkout, "Check Out");
+      }}
       onKeyDown={(event) => event.key === "Enter" && reveal(reference)}
       onContextMenu={(event) =>
         openMenu(event, referenceMenu(reference, store.getState()))
@@ -128,6 +141,17 @@ function RefRow({
             title={`Checked out in worktree “${baseName(elsewhere)}” at ${elsewhere}`}
           >
             <SquareStack size={12} />
+          </span>
+        ) : null}
+        {localOnly ? (
+          <span
+            className="local-only"
+            title="Only local — no remote has a branch with this name"
+            aria-label="Only local, no remote has a branch with this name"
+            role="img"
+            data-testid="local-only"
+          >
+            <CloudOff size={12} />
           </span>
         ) : null}
         {reference.kind !== "stash" ? (

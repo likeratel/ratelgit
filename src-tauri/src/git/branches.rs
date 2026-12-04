@@ -20,9 +20,15 @@ impl Git {
             }
             Action::SwitchBranch { reference } => {
                 let name = local_branch_name(reference)?;
+                self.keep_detached_commits()?;
                 self.write(&["switch", "--", name])
             }
             Action::CheckoutRemote { reference } => self.checkout_remote(reference),
+            Action::CheckoutCommit { hash } => {
+                validate::hash(hash)?;
+                self.keep_detached_commits()?;
+                self.write(&["switch", "--detach", "--end-of-options", hash])
+            }
             Action::RenameBranch { reference, name } => {
                 let current = local_branch_name(reference)?;
                 self.validate_branch_name(name)?;
@@ -75,6 +81,45 @@ impl Git {
         }
         let location = location.to_string_lossy();
         self.write(&["worktree", "add", "--", &location, name])
+    }
+
+    /// Refuses to leave a detached HEAD whose commits no branch, remote branch or tag reaches,
+    /// since checking out something else would lose them (Git only warns on stderr). Skipped
+    /// while an operation is stopped, which Git refuses to leave by itself.
+    fn keep_detached_commits(&self) -> AppResult<()> {
+        let head = self.run(
+            &["symbolic-ref", "--quiet", "HEAD"],
+            RunOptions::accepting(&[0, 1]),
+        )?;
+        if !head.trim().is_empty() || self.operation_in_progress()?.is_some() {
+            return Ok(());
+        }
+        let output = self.run(
+            &[
+                "rev-list",
+                "--count",
+                "HEAD",
+                "--not",
+                "--branches",
+                "--remotes",
+                "--tags",
+                "--",
+            ],
+            RunOptions::default(),
+        )?;
+        let count: u64 = output
+            .trim()
+            .parse()
+            .map_err(|_| AppError::git("Could not count the commits of the detached HEAD."))?;
+        match count {
+            0 => Ok(()),
+            1 => Err(AppError::invalid(
+                "The detached HEAD has 1 commit that is on no branch or tag. Create a branch here to keep it before checking out something else.",
+            )),
+            n => Err(AppError::invalid(format!(
+                "The detached HEAD has {n} commits that are on no branch or tag. Create a branch here to keep them before checking out something else.",
+            ))),
+        }
     }
 
     /// Git's usual message, which it would otherwise spell with the full ref name.
@@ -145,6 +190,7 @@ impl Git {
 
     fn checkout_remote(&self, reference: &str) -> AppResult<()> {
         let local = self.tracking_name(reference)?;
+        self.keep_detached_commits()?;
         self.write(&[
             "switch",
             "--track",

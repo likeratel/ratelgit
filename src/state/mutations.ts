@@ -171,8 +171,11 @@ export function mutationOperations(
       }
       try {
         const result = await refreshWorktree(worktree, previous);
-        if (!KEEPS_HISTORY.has(action.type))
+        if (!KEEPS_HISTORY.has(action.type)) {
+          // A commit still loading (the first click of a double-click) must not come back.
+          tokens.next("history");
           set({ commit: null, historyFile: null });
+        }
         set({ mutation: null });
         const added =
           ok && action.type === "addWorktree" && result

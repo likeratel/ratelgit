@@ -2,6 +2,7 @@
 
 import { BridgeError } from "../bridge";
 import type { Action, ChangedFile } from "../types";
+import { applyCheckout } from "./checkout";
 import { fakeHash } from "./ids";
 import type { FakeCommit } from "./history";
 import { diffKey } from "./diffs";
@@ -180,6 +181,11 @@ export function applyFakeAction(
   switch (action.type) {
     case "addWorktree":
       return addWorktree(world, path, action);
+    case "switchBranch":
+    case "checkoutRemote":
+    case "checkoutCommit":
+    case "createBranch":
+      return applyCheckout(world, path, action);
     case "commit":
       if (!action.message.trim())
         throw new BridgeError("invalid_input", "Enter a commit message.");

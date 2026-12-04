@@ -24,6 +24,7 @@ const ref = (id: string, extra: Partial<Reference> = {}): Reference => ({
   isHead: false,
   worktreePath: null,
   subject: null,
+  remoteBranch: null,
   ...extra,
 });
 

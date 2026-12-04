@@ -68,6 +68,7 @@ const ref = (
     isHead: false,
     worktreePath: null,
     subject: null,
+    remoteBranch: null,
     ...extra,
   };
 };
@@ -122,10 +123,14 @@ function webRefs(): Reference[] {
       worktreePath: WEB_LOGIN,
     }),
     ref("refs/heads/main", h("web-docs"), { isHead: true, worktreePath: WEB }),
+    // Never pushed: the sidebar marks it as local only.
+    ref("refs/heads/spike/offline-cache", h("web-font")),
     ref("refs/remotes/origin/feature/auth/oauth", h("web-scope")),
     ref("refs/remotes/origin/feature/ui/dark-mode", h("web-dark")),
     ref("refs/remotes/origin/fix/login-redirect", h("web-redirect")),
     ref("refs/remotes/origin/main", h("web-docs")),
+    // Only on the remote, so it can be checked out as a new local branch.
+    ref("refs/remotes/origin/release-notes", h("web-styles")),
     ref("refs/tags/v0.2.0", h("web-store")),
     ref("refs/tags/v0.3.0", h("web-merge")),
     ref("stash@{0}", h("web-stash"), {

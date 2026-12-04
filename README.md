@@ -236,6 +236,7 @@ On Windows every `⌘` shortcut uses `Ctrl` instead.
   - Each worktree keeps its own filter across relaunches; a worktree you have not filtered uses the default filter.
 - Search by message, author, date, hash or ref name within the loaded commits. `↑` `↓` move between commits when the list has focus.
 - Clicking a branch, tag or stash in the sidebar selects the commit it points at.
+- Double-clicking a commit checks it out. When exactly one local branch points at it and that branch is not checked out in another worktree, the branch is checked out; otherwise the commit is checked out as a detached HEAD. The commit HEAD is already on is left alone, except that a detached HEAD moves onto such a branch. As with any checkout, Git refuses if it would overwrite uncommitted changes. A detached HEAD with commits that are on no branch or tag is not left by a checkout: create a branch there first, so the commits are kept.
 
 ### Changes
 
@@ -265,7 +266,8 @@ On Windows every `⌘` shortcut uses `Ctrl` instead.
 
 ### Branches, stashes and remotes
 
-- Local branches and remote branches are shown as folder trees split on `/`; each remote is a top-level folder. The branch checked out in the current worktree is highlighted, and a branch checked out in another worktree carries an icon whose tooltip names that worktree.
+- Local branches and remote branches are shown as folder trees split on `/`; each remote is a top-level folder. The branch checked out in the current worktree is highlighted, and a branch checked out in another worktree carries an icon whose tooltip names that worktree. A local branch that no remote has a branch of the same name for carries a crossed-out cloud. An upstream with another name, such as `origin/main` for a branch started from it, does not count.
+- Double-click a local branch to check it out, or a remote branch to check it out as a local tracking branch. When the local branch for that remote branch already exists, the local branch is checked out instead. A branch that is already checked out, here or in another worktree, is left alone.
 - Local branch menu: Check Out, Merge into the current branch, Rebase the current branch onto it, Check Out in New Worktree… (opens New Worktree with that branch), Rename…, Delete…, and filters. Deleting asks first, and a branch that is not fully merged needs a second, separate confirmation to force it.
 - Remote branch menu: check it out as a local tracking branch, or filter. Tags can be filtered.
 - Stash menu: Apply (by commit ID, so a shifted stash index cannot apply the wrong one) and Drop… with confirmation.

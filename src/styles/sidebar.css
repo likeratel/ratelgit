@@ -254,7 +254,8 @@
   background: var(--accent-softer);
 }
 
-.elsewhere {
+.elsewhere,
+.local-only {
   display: inline-flex;
   color: var(--text-faint);
 }

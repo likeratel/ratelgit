@@ -62,6 +62,10 @@ pub enum Action {
     CheckoutRemote {
         reference: String,
     },
+    /// Checks out the commit as a detached HEAD: `{ "type": "checkoutCommit", "hash": "<full hash>" }`.
+    CheckoutCommit {
+        hash: String,
+    },
     RenameBranch {
         reference: String,
         name: String,

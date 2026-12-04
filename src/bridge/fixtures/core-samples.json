@@ -429,6 +429,7 @@
           "isHead": false,
           "kind": "local",
           "name": "clash",
+          "remoteBranch": null,
           "subject": null,
           "target": "792ca8d9a69a303b174025ef7af9edfc5a844875",
           "worktreePath": null
@@ -438,6 +439,7 @@
           "isHead": false,
           "kind": "local",
           "name": "feature/x/y",
+          "remoteBranch": "refs/remotes/origin/feature/x/y",
           "subject": null,
           "target": "3eb89b67692b1145197a9802236ae1ce5d0cc6df",
           "worktreePath": null
@@ -447,6 +449,7 @@
           "isHead": false,
           "kind": "local",
           "name": "fix/login",
+          "remoteBranch": null,
           "subject": null,
           "target": "820d9c4fd111d10c0a1c60a86192302c7af1ba7e",
           "worktreePath": "/work/sample-login"
@@ -456,6 +459,7 @@
           "isHead": true,
           "kind": "local",
           "name": "main",
+          "remoteBranch": "refs/remotes/origin/main",
           "subject": null,
           "target": "c63eaac630528115cb6b13339141ab1c1febeac8",
           "worktreePath": "/work/sample"
@@ -465,6 +469,7 @@
           "isHead": false,
           "kind": "local",
           "name": "side",
+          "remoteBranch": null,
           "subject": null,
           "target": "4e8d1bae30d7984eb2b273bdf9d7da5f7d4b4aad",
           "worktreePath": null
@@ -474,6 +479,7 @@
           "isHead": false,
           "kind": "remote",
           "name": "origin/feature/x/y",
+          "remoteBranch": null,
           "subject": null,
           "target": "b996326d1f50bcc2ed4cfdade21da3899e83c4da",
           "worktreePath": null
@@ -483,6 +489,7 @@
           "isHead": false,
           "kind": "remote",
           "name": "origin/main",
+          "remoteBranch": null,
           "subject": null,
           "target": "41ec393259bf2702d7115f0cd49c449eafde6f5e",
           "worktreePath": null
@@ -492,6 +499,7 @@
           "isHead": false,
           "kind": "tag",
           "name": "v1.0",
+          "remoteBranch": null,
           "subject": null,
           "target": "c63eaac630528115cb6b13339141ab1c1febeac8",
           "worktreePath": null
@@ -501,6 +509,7 @@
           "isHead": false,
           "kind": "stash",
           "name": "stash@{0}",
+          "remoteBranch": null,
           "subject": "On main: Draft notes",
           "target": "145f89df85ad887e5cfdf75d3c8fdfeb9b9b291a",
           "worktreePath": null
@@ -654,6 +663,7 @@
           "isHead": false,
           "kind": "local",
           "name": "clash",
+          "remoteBranch": null,
           "subject": null,
           "target": "792ca8d9a69a303b174025ef7af9edfc5a844875",
           "worktreePath": null
@@ -663,6 +673,7 @@
           "isHead": false,
           "kind": "local",
           "name": "feature/x/y",
+          "remoteBranch": "refs/remotes/origin/feature/x/y",
           "subject": null,
           "target": "3eb89b67692b1145197a9802236ae1ce5d0cc6df",
           "worktreePath": null
@@ -672,6 +683,7 @@
           "isHead": false,
           "kind": "local",
           "name": "fix/login",
+          "remoteBranch": null,
           "subject": null,
           "target": "820d9c4fd111d10c0a1c60a86192302c7af1ba7e",
           "worktreePath": "/work/sample-login"
@@ -681,6 +693,7 @@
           "isHead": true,
           "kind": "local",
           "name": "main",
+          "remoteBranch": "refs/remotes/origin/main",
           "subject": null,
           "target": "c63eaac630528115cb6b13339141ab1c1febeac8",
           "worktreePath": "/work/sample"
@@ -690,6 +703,7 @@
           "isHead": false,
           "kind": "local",
           "name": "side",
+          "remoteBranch": null,
           "subject": null,
           "target": "4e8d1bae30d7984eb2b273bdf9d7da5f7d4b4aad",
           "worktreePath": null
@@ -699,6 +713,7 @@
           "isHead": false,
           "kind": "remote",
           "name": "origin/feature/x/y",
+          "remoteBranch": null,
           "subject": null,
           "target": "b996326d1f50bcc2ed4cfdade21da3899e83c4da",
           "worktreePath": null
@@ -708,6 +723,7 @@
           "isHead": false,
           "kind": "remote",
           "name": "origin/main",
+          "remoteBranch": null,
           "subject": null,
           "target": "41ec393259bf2702d7115f0cd49c449eafde6f5e",
           "worktreePath": null
@@ -717,6 +733,7 @@
           "isHead": false,
           "kind": "tag",
           "name": "v1.0",
+          "remoteBranch": null,
           "subject": null,
           "target": "c63eaac630528115cb6b13339141ab1c1febeac8",
           "worktreePath": null
@@ -726,6 +743,7 @@
           "isHead": false,
           "kind": "stash",
           "name": "stash@{0}",
+          "remoteBranch": null,
           "subject": "On main: Draft notes",
           "target": "145f89df85ad887e5cfdf75d3c8fdfeb9b9b291a",
           "worktreePath": null
@@ -877,6 +895,7 @@
           "isHead": false,
           "kind": "local",
           "name": "clash",
+          "remoteBranch": null,
           "subject": null,
           "target": "792ca8d9a69a303b174025ef7af9edfc5a844875",
           "worktreePath": null
@@ -886,6 +905,7 @@
           "isHead": false,
           "kind": "local",
           "name": "feature/x/y",
+          "remoteBranch": "refs/remotes/origin/feature/x/y",
           "subject": null,
           "target": "3eb89b67692b1145197a9802236ae1ce5d0cc6df",
           "worktreePath": null
@@ -895,6 +915,7 @@
           "isHead": true,
           "kind": "local",
           "name": "fix/login",
+          "remoteBranch": null,
           "subject": null,
           "target": "820d9c4fd111d10c0a1c60a86192302c7af1ba7e",
           "worktreePath": "/work/sample-login"
@@ -904,6 +925,7 @@
           "isHead": false,
           "kind": "local",
           "name": "main",
+          "remoteBranch": "refs/remotes/origin/main",
           "subject": null,
           "target": "c63eaac630528115cb6b13339141ab1c1febeac8",
           "worktreePath": "/work/sample"
@@ -913,6 +935,7 @@
           "isHead": false,
           "kind": "local",
           "name": "side",
+          "remoteBranch": null,
           "subject": null,
           "target": "4e8d1bae30d7984eb2b273bdf9d7da5f7d4b4aad",
           "worktreePath": null
@@ -922,6 +945,7 @@
           "isHead": false,
           "kind": "remote",
           "name": "origin/feature/x/y",
+          "remoteBranch": null,
           "subject": null,
           "target": "b996326d1f50bcc2ed4cfdade21da3899e83c4da",
           "worktreePath": null
@@ -931,6 +955,7 @@
           "isHead": false,
           "kind": "remote",
           "name": "origin/main",
+          "remoteBranch": null,
           "subject": null,
           "target": "41ec393259bf2702d7115f0cd49c449eafde6f5e",
           "worktreePath": null
@@ -940,6 +965,7 @@
           "isHead": false,
           "kind": "tag",
           "name": "v1.0",
+          "remoteBranch": null,
           "subject": null,
           "target": "c63eaac630528115cb6b13339141ab1c1febeac8",
           "worktreePath": null
@@ -949,6 +975,7 @@
           "isHead": false,
           "kind": "stash",
           "name": "stash@{0}",
+          "remoteBranch": null,
           "subject": "On main: Draft notes",
           "target": "145f89df85ad887e5cfdf75d3c8fdfeb9b9b291a",
           "worktreePath": null

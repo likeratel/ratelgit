@@ -80,6 +80,10 @@
       "reference": "refs/remotes/origin/fix/login"
     },
     {
+      "type": "checkoutCommit",
+      "hash": "792ca8d9a69a303b174025ef7af9edfc5a844875"
+    },
+    {
       "type": "renameBranch",
       "reference": "refs/heads/fix/login",
       "name": "fix/sign-in"

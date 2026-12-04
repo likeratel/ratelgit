@@ -146,6 +146,7 @@ export function addWorktree(
           isHead: false,
           worktreePath: path,
           subject: null,
+          remoteBranch: null,
         },
       ]
     : project.refs.map((r) => (r.id === id ? { ...r, worktreePath: path } : r));

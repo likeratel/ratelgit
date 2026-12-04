@@ -1,4 +1,5 @@
 import type { Reference } from "../../bridge";
+import { canSwitchTo } from "../../lib/checkout";
 import {
   deleteBranchConfirmation,
   dropStashConfirmation,
@@ -31,9 +32,6 @@ export function referenceMenu(
   const run =
     (action: Parameters<AppState["execute"]>[0], label: string) => () =>
       void state.execute(action, label);
-  const elsewhere =
-    reference.worktreePath !== null &&
-    reference.worktreePath !== state.activePath;
   const current =
     state.references.find((r) => r.kind === "local" && r.isHead)?.name ??
     "the current branch";
@@ -43,7 +41,7 @@ export function referenceMenu(
       return [
         {
           label: "Check Out",
-          disabled: reference.isHead || elsewhere,
+          disabled: !canSwitchTo(reference, state.activePath),
           onSelect: run(
             { type: "switchBranch", reference: reference.id },
             "Check Out",

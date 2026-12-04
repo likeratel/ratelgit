@@ -50,6 +50,10 @@ interface Reference {
   isHead: boolean;           // checked out in the worktree the refs were read from
   worktreePath: string | null; // worktree that has this branch checked out
   subject: string | null;    // stash message
+  remoteBranch: string | null; // local branches: the remote branch with the same name, which
+                             // is the upstream when it has that name and still exists, else
+                             // "refs/remotes/<remote>/<name>" (origin first); null when no
+                             // remote has a branch of that name, and for other kinds
 }
 
 interface CommitLine {
@@ -228,6 +232,7 @@ type Action =
   | { type: "commit"; message: string }
   | { type: "createBranch"; name: string }
   | { type: "switchBranch" | "checkoutRemote" | "merge" | "rebase"; reference: string }
+  | { type: "checkoutCommit"; hash: string }                    // full hash; detached HEAD
   | { type: "renameBranch"; reference: string; name: string }
   | { type: "deleteBranch"; reference: string; force: boolean } // not_fully_merged without force
   | { type: "addWorktree"; parent: string | null; folder: string;
@@ -264,6 +269,9 @@ type Action =
   a final newline that would stop being the last line. The whole hunk always works. Mode
   changes are left out of hunk and line patches.
 - `merge` and `rebase` pass the full ref name, so a tag with the branch's name is never used.
+- `switchBranch`, `checkoutRemote` and `checkoutCommit` refuse (`invalid_input`) to leave a
+  detached HEAD that has commits on no branch, remote branch or tag, unless an operation is in
+  progress (Git refuses those itself). `createBranch` keeps such commits.
 - Commit and merge messages are committed as given (`--cleanup=whitespace`), so lines such as
   `#123 fix login` stay. Git's own comment lines (`# Conflicts:`, `#\tfile`) are taken out of
   the prepared merge message before it is offered.

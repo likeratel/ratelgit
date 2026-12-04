@@ -10,6 +10,7 @@ const ref = (id: string, kind: Reference["kind"]): Reference => ({
   isHead: false,
   worktreePath: null,
   subject: null,
+  remoteBranch: null,
 });
 
 describe("quick switcher", () => {
